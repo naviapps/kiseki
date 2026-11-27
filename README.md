@@ -65,7 +65,7 @@ Review `mise.toml` in your clone, then run:
 
 ```sh
 mise trust mise.toml
-mise install
+mise install dprint actionlint shellcheck
 mise run check
 ```
 
