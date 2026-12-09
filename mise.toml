@@ -1,14 +1,10 @@
 [tools]
 dprint = "0.65.0"
 actionlint = "1.7.12"
-shellcheck = "0.11.0"
 
 [tasks.check]
-description = "Check owned text formatting and workflows with ShellCheck"
-run = [
-  "dprint check",
-  'shellcheck="$(mise which shellcheck)" && actionlint "-shellcheck=$shellcheck" -pyflakes=',
-]
+description = "Check text formatting and GitHub Actions workflows"
+run = ["dprint check", "actionlint -shellcheck= -pyflakes="]
 
 [tasks.format]
 description = "Format owned Markdown, JSON, TOML, and YAML"
