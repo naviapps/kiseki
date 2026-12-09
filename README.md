@@ -39,12 +39,12 @@ brew install --cask naviapps/tap/kiseki
 
 The Tap uses the same signed and notarized DMG as the direct download, with support
 for Apple silicon and Intel Macs. Open Kiseki from Applications and follow its
-Accessibility guide. See the Tap README for updates, uninstalling, and switching
-from a manual installation.
+in-app setup to allow gesture recognition. See the Tap README for updates,
+uninstalling, and switching from a manual installation.
 
 ## Guides
 
-- [Getting started](https://kisekiapp.com/getting-started): permissions, your first gesture, and troubleshooting.
+- [Getting started](https://kisekiapp.com/getting-started) covers installation, your first gesture, and troubleshooting.
 - [Official presets](https://kisekiapp.com/presets): ready-made app settings and import instructions.
 - [Plans and activation](https://kisekiapp.com/billing): Free and Pro, license activation, and purchase help.
 - [Release notes](https://github.com/naviapps/kiseki/releases): published versions and downloads.
