@@ -53,17 +53,3 @@ reproduction steps, and expected and observed behavior. Email [Kiseki support](m
 for billing, activation, refunds, or private account details. Follow the
 [security policy](SECURITY.md) to report vulnerabilities privately. Keep license
 keys, tokens, payment details, and personal data out of public reports.
-
-## Checking this repository
-
-To validate changes to the public documentation or workflows, install [mise](https://mise.jdx.dev/).
-Review `mise.toml` in your clone, then run:
-
-```sh
-mise trust mise.toml
-mise install dprint actionlint
-mise run check
-```
-
-`mise.toml` supplies the tool versions for both local checks and GitHub Actions.
-Run `mise run format` to apply the repository's text formatting.
