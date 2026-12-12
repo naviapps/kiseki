@@ -28,16 +28,9 @@ when you open the downloaded app.
 
 ## Homebrew
 
-Install from the official [Navi Apps Tap](https://github.com/naviapps/homebrew-tap):
-
-```sh
-brew install --cask naviapps/tap/kiseki
-```
-
-The Tap uses the same signed and notarized DMG as the direct download, with support
-for Apple silicon and Intel Macs. Open Kiseki from Applications and follow its
-in-app setup to allow gesture recognition. See the Tap README for updates,
-uninstalling, and switching from a manual installation.
+The official [Navi Apps Tap](https://github.com/naviapps/homebrew-tap#install)
+documents installation, updates, and removal. It installs the same signed and
+notarized DMG as the direct download on Apple silicon and Intel Macs.
 
 ## Guides
 
@@ -48,8 +41,8 @@ uninstalling, and switching from a manual installation.
 ## Support
 
 Use [GitHub Issues](https://github.com/naviapps/kiseki/issues) for public bug reports,
-feature requests, and support questions. Include the app version, macOS version,
-reproduction steps, and expected and observed behavior. Email [Kiseki support](mailto:support@kisekiapp.com)
-for billing, activation, refunds, or private account details. Follow the
+feature requests, and support questions. The bug report form prompts for the
+diagnostic details. Email [Kiseki support](mailto:support@kisekiapp.com) for billing,
+activation, refunds, or private account details. Follow the
 [security policy](SECURITY.md) to report vulnerabilities privately. Keep license
 keys, tokens, payment details, and personal data out of public reports.

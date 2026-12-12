@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Use this for public product feedback. For billing or activation support, email support@kisekiapp.com.
+        Use this for public product feedback. For private help, see the [support instructions](https://github.com/naviapps/kiseki#support).
   - type: textarea
     id: problem
     attributes:
