@@ -15,16 +15,9 @@ Find versioned downloads and release notes on the
 
 ### Verify a direct download
 
-Download `Kiseki.dmg` and `SHA256SUMS` from the same release. Save both files in
-the same folder. Run this command from that folder in Terminal.
-
-```sh
-grep -E '^[[:xdigit:]]{64}  Kiseki\.dmg$' SHA256SUMS | shasum -a 256 -c
-```
-
-The expected result is `Kiseki.dmg: OK`. If the check fails, download both files
-again from the same release. macOS checks the app's signature and notarization
-when you open the downloaded app.
+Use the [DMG verification steps](https://kisekiapp.com/getting-started#verify-download)
+with `Kiseki.dmg` and `SHA256SUMS` from the same release. macOS checks the app's
+signature and notarization when you open the downloaded app.
 
 ## Homebrew
 
