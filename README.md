@@ -55,6 +55,6 @@ Each repository documents how to use its SDK or tool in a separate project.
   [System Permissions](https://github.com/naviapps/system-permissions) ·
   [Software Licensing](https://github.com/naviapps/software-licensing) ·
   [Polar adapter](https://github.com/naviapps/software-licensing-polar)
-- Build and verify native SDKs, or run jobs in isolated virtual machines.
-  [SDK Tooling](https://github.com/naviapps/sdk-tooling) ·
+- Build, distribute, and verify Rust SDKs, or run jobs in isolated virtual machines.
+  [Rust SDK Tooling](https://github.com/naviapps/rust-sdk-tooling) ·
   [VM Runner](https://github.com/naviapps/vm-runner)
