@@ -15,8 +15,9 @@ Find versioned downloads and release notes on the
 
 ### Verify a direct download
 
-Use the [DMG verification steps](https://kisekiapp.com/getting-started#verify-download)
-with `Kiseki.dmg` and `SHA256SUMS` from the same release. macOS checks the app's
+Follow the DMG verification steps in the
+[installation guide](https://kisekiapp.com/getting-started#install) with `Kiseki.dmg`
+and `SHA256SUMS` from the same release. macOS checks the app's
 signature and notarization when you open the downloaded app.
 
 ## Homebrew
