@@ -39,3 +39,21 @@ diagnostic details. Email [Kiseki support](mailto:support@kisekiapp.com) for bil
 activation, refunds, or private account details. Follow the
 [security policy](SECURITY.md) to report vulnerabilities privately. Keep license
 keys, tokens, payment details, and personal data out of public reports.
+
+## SDKs and developer tools
+
+Each repository documents how to use its SDK or tool in a separate project.
+
+- Run desktop actions, manage application lifecycle, and query or control
+  windows on macOS and Windows. [Desktop Automation](https://github.com/naviapps/desktop-automation)
+- Recognize and render pointer gestures. [Pointer Gestures](https://github.com/naviapps/pointer-gestures)
+- Save and recover configuration bytes, or read and write preset documents.
+  [Configuration Storage](https://github.com/naviapps/configuration-storage) ·
+  [Preset Documents](https://github.com/naviapps/preset-documents)
+- Integrate system permission checks or a licensing provider.
+  [System Permissions](https://github.com/naviapps/system-permissions) ·
+  [Software Licensing](https://github.com/naviapps/software-licensing) ·
+  [Polar adapter](https://github.com/naviapps/software-licensing-polar)
+- Build and verify native SDKs, or run jobs in isolated virtual machines.
+  [SDK Tooling](https://github.com/naviapps/sdk-tooling) ·
+  [VM Runner](https://github.com/naviapps/vm-runner)
