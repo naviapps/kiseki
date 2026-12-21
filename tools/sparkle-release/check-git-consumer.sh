@@ -2,12 +2,12 @@
 set -eu
 
 usage() {
-    printf 'Usage: %s FULL_COMMIT_SHA [GIT_URL]\n' "$0" >&2
+    printf 'Usage: %s [FULL_COMMIT_SHA [GIT_URL]]\n' "$0" >&2
     exit 2
 }
 
-[ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
-revision=$1
+[ "$#" -le 2 ] || usage
+revision=${1-$(git rev-parse --verify 'HEAD^{commit}')}
 [ "${#revision}" -eq 40 ] || usage
 case "$revision" in
     *[!0123456789abcdef]*) usage ;;

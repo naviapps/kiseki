@@ -1,0 +1,9 @@
+[tooling]
+revision = "b9685dd7a5e5b7df4f07714246fb1de773ec94f7"
+
+[distribution.linux]
+commands = [
+  ["rustup", "toolchain", "install", "1.99.1", "--profile", "minimal", "--no-self-update"],
+  ["rustup", "run", "1.99.1", "cargo", "test", "--locked", "--manifest-path", "tools/sparkle-release/Cargo.toml"],
+  ["rustup", "run", "1.99.1", "sh", "tools/sparkle-release/check-git-consumer.sh"],
+]

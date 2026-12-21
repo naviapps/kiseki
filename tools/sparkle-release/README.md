@@ -34,5 +34,6 @@ checks appcast metadata using synthetic input.
 sh tools/sparkle-release/check-git-consumer.sh FULL_COMMIT_SHA
 ```
 
-[The hosted checks](../../.github/workflows/check-sparkle-release.yml) run the
-locked library tests and the independent consumer on Rust 1.99.1.
+The [shared distribution workflow](https://github.com/naviapps/rust-sdk-tooling/blob/main/docs/REFERENCE.md#hosted-distribution)
+runs the locked tests and the independent consumer with Rust 1.99.1 on Linux.
+It runs the [distribution plan](../../sdk-tooling.toml) at the requested published commit.
