@@ -446,4 +446,4 @@ fn strict_verifier(key: &VerifyingKey, signature: &Signature) -> Option<StreamVe
 mod appcast_tests;
 
 #[cfg(test)]
-mod tests;
+mod artifact_tests;

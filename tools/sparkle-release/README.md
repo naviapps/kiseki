@@ -17,7 +17,8 @@ then call `Enclosure::verify_artifact` with the artifact, expected checksum,
 and trusted Sparkle public key. The caller selects the release, artifact, and
 trusted key.
 
-From the repository root, run the library tests with Rust and Cargo.
+With Rust 1.99.1 or later selected, run the library tests from the repository
+root.
 
 ```sh
 cargo test --locked --manifest-path tools/sparkle-release/Cargo.toml

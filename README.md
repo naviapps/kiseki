@@ -58,3 +58,5 @@ Each repository documents how to use its SDK or tool in a separate project.
 - Build, distribute, and verify Rust SDKs, or run jobs in isolated virtual machines.
   [Rust SDK Tooling](https://github.com/naviapps/rust-sdk-tooling) ·
   [VM Runner](https://github.com/naviapps/vm-runner)
+- Verify Sparkle appcasts and release artifacts in Rust.
+  [Sparkle release checks](tools/sparkle-release/README.md)
