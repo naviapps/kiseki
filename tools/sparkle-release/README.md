@@ -23,6 +23,7 @@ The library requires Rust 1.99.1 or later. From the repository root, select
 the same Rust release as the distribution plan to reproduce its locked tests.
 
 ```sh
+export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 rustup toolchain install 1.99.1 --profile minimal --no-self-update
 rustup run 1.99.1 cargo test --locked --manifest-path tools/sparkle-release/Cargo.toml
 ```
