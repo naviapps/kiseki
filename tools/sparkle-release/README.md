@@ -19,11 +19,12 @@ then call `Enclosure::verify_artifact` with the artifact, expected checksum,
 and trusted Sparkle public key. The caller selects the release, artifact, and
 trusted key.
 
-With Rust 1.99.1 or later selected, run the library tests from the repository
-root.
+The library requires Rust 1.99.1 or later. From the repository root, select
+the same Rust release as the distribution plan to reproduce its locked tests.
 
 ```sh
-cargo test --locked --manifest-path tools/sparkle-release/Cargo.toml
+rustup toolchain install 1.99.1 --profile minimal --no-self-update
+rustup run 1.99.1 cargo test --locked --manifest-path tools/sparkle-release/Cargo.toml
 ```
 
 To verify a published Git revision from a separate Cargo project, run the
@@ -31,7 +32,7 @@ consumer check with that full commit SHA. It resolves its own dependencies and
 checks appcast metadata using synthetic input.
 
 ```sh
-sh tools/sparkle-release/check-git-consumer.sh FULL_COMMIT_SHA
+rustup run 1.99.1 sh tools/sparkle-release/check-git-consumer.sh FULL_COMMIT_SHA
 ```
 
 The [shared distribution workflow](https://github.com/naviapps/rust-sdk-tooling/blob/main/docs/REFERENCE.md#hosted-distribution)
