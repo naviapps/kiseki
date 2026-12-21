@@ -48,9 +48,8 @@ Each repository documents how to use its SDK or tool in a separate project.
 - Run desktop actions, manage application lifecycle, and query or control
   windows on macOS and Windows. [Desktop Automation](https://github.com/naviapps/desktop-automation)
 - Recognize and render pointer gestures. [Pointer Gestures](https://github.com/naviapps/pointer-gestures)
-- Save and recover configuration bytes, or read and write preset documents.
-  [Configuration Storage](https://github.com/naviapps/configuration-storage) ·
-  [Preset Documents](https://github.com/naviapps/preset-documents)
+- Save and recover configuration bytes.
+  [Configuration Storage](https://github.com/naviapps/configuration-storage)
 - Integrate system permission checks or a licensing provider.
   [System Permissions](https://github.com/naviapps/system-permissions) ·
   [Software Licensing](https://github.com/naviapps/software-licensing) ·
