@@ -13,18 +13,8 @@ maintained separately and is not required to install Kiseki.
 Find versioned downloads and release notes on the
 [Kiseki releases page](https://github.com/naviapps/kiseki/releases).
 
-### Verify a direct download
-
-Follow the DMG verification steps in the
-[installation guide](https://kisekiapp.com/getting-started#install) with `Kiseki.dmg`
-and `SHA256SUMS` from the same release. macOS checks the app's
-signature and notarization when you open the downloaded app.
-
-## Homebrew
-
-The official [Navi Apps Tap](https://github.com/naviapps/homebrew-tap#install)
-documents installation, updates, and removal. It installs the same signed and
-notarized DMG as the direct download on Apple silicon and Intel Macs.
+- [Install and verify a direct download](https://kisekiapp.com/getting-started#install)
+- [Install with Homebrew](https://github.com/naviapps/homebrew-tap#install)
 
 ## Guides
 
