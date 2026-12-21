@@ -10,6 +10,8 @@ Add it as a Cargo Git dependency at a reviewed full commit of this repository.
 sparkle-release = { git = "https://github.com/naviapps/kiseki.git", rev = "FULL_COMMIT_SHA" }
 ```
 
+Keep the consuming application's `Cargo.lock` alongside its manifest.
+
 Call `verify_build_advance` with the candidate build and current published
 appcast. For the candidate appcast, call `Enclosure::parse` with the expected
 version and artifact URL. Compare `Enclosure::build` with the expected build,
@@ -23,3 +25,14 @@ root.
 ```sh
 cargo test --locked --manifest-path tools/sparkle-release/Cargo.toml
 ```
+
+To verify a published Git revision from a separate Cargo project, run the
+consumer check with that full commit SHA. It resolves its own dependencies and
+checks appcast metadata using synthetic input.
+
+```sh
+sh tools/sparkle-release/check-git-consumer.sh FULL_COMMIT_SHA
+```
+
+[The hosted checks](../../.github/workflows/check-sparkle-release.yml) run the
+locked library tests and the independent consumer on Rust 1.99.1.
