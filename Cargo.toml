@@ -1,0 +1,3 @@
+[workspace]
+members = ["tools/sparkle-release"]
+resolver = "3"
