@@ -179,38 +179,34 @@ fn release_value(
         return Err(error);
     }
     let element = unique_child(item, |node| node.has_tag_name((SPARKLE, name)), error)?;
-    let text = if let Some(element) = element {
-        if element.children().any(|child| child.is_element()) {
-            return Err(error);
-        }
-        // Concatenate text split by comments, processing instructions, and CDATA.
-        Some(
-            element
-                .children()
-                .filter(Node::is_text)
-                .filter_map(|node| node.text())
-                .collect::<String>(),
-        )
-    } else {
-        None
-    };
     let attribute = match enclosure {
         Some(node) => sparkle_attribute(node, name, error)?,
         None => None,
     };
-    if let (Some(text), Some(attribute)) = (text.as_deref(), attribute)
-        && text != attribute
-    {
+    let value = if let Some(element) = element {
+        // Comments, processing instructions and CDATA can split the version text.
+        let mut text = String::new();
+        for child in element.children() {
+            if child.is_element() {
+                return Err(error);
+            }
+            if child.is_text() {
+                text.push_str(child.text().unwrap_or_default());
+            }
+        }
+        if attribute.is_some_and(|value| value != text) {
+            return Err(error);
+        }
+        text
+    } else if let Some(attribute) = attribute {
+        attribute.to_owned()
+    } else {
+        return Ok(None);
+    };
+    if value.is_empty() || value.trim() != value {
         return Err(error);
     }
-    let value = text.or_else(|| attribute.map(str::to_owned));
-    if value
-        .as_deref()
-        .is_some_and(|text| text.is_empty() || text.trim() != text)
-    {
-        return Err(error);
-    }
-    Ok(value)
+    Ok(Some(value))
 }
 
 fn plain_tag(node: &Node<'_, '_>, name: &str) -> bool {

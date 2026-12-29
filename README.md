@@ -49,6 +49,6 @@ Each repository documents how to use its SDK or tool in a separate project.
   [Polar adapter](https://github.com/naviapps/software-licensing-polar)
 - Inspect native artifacts and capture owned Windows fixtures, or run jobs in isolated virtual machines.
   [Rust SDK Tooling](https://github.com/naviapps/rust-sdk-tooling) ·
-  [VM Job Runner](https://github.com/naviapps/vm-job-runner)
+  [Kiseki VM Runner](https://github.com/naviapps/kiseki-vm-runner)
 - Verify Sparkle appcasts and release artifacts in Rust.
   [Sparkle release checks](tools/sparkle-release/README.md)

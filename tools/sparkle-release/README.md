@@ -3,62 +3,46 @@
 This MIT-licensed Rust library verifies versioned Sparkle appcasts and their
 artifacts. Kiseki release preparation and the Homebrew tap share it.
 
-Add it as a Cargo Git dependency at a reviewed full commit of this repository.
+## Try the verifier
+
+Run the [synthetic example](../../fixtures/consumers/rust/src/main.rs) from the repository
+root with the [pinned Rust toolchain](../../rust-toolchain.toml).
+
+```sh
+export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+rustup toolchain install --no-self-update
+cargo run --locked --manifest-path fixtures/consumers/rust/Cargo.toml
+cargo test --locked
+```
+
+## Use in another project
+
+Use Rust 1.99.1 or later. Pin a reviewed commit in your Cargo manifest and keep
+`Cargo.lock` in version control.
 
 ```toml
 [dependencies]
 sparkle-release = { git = "https://github.com/naviapps/kiseki.git", rev = "FULL_COMMIT_SHA" }
 ```
 
-Keep the consuming application's `Cargo.lock` alongside its manifest.
+1. Check the candidate build against the published appcast with `verify_build_advance`.
+2. Pass the expected version and artifact URL to `Enclosure::parse`, then compare
+   `Enclosure::build` with the expected build.
+3. Use `verify_signed_artifact` with a trusted Sparkle public key and optional
+   checksum, or `verify_checksum` with an independently trusted SHA-256.
+   Both enforce the declared length and read at most one extra byte.
 
-Call `verify_build_advance` with the candidate build and current published
-appcast. For the candidate appcast, call `Enclosure::parse` with the expected
-version and artifact URL. Compare `Enclosure::build` with the expected build,
-then call `Enclosure::verify_signed_artifact` with the artifact, trusted Sparkle
-public key, and optional expected checksum. Call `Enclosure::verify_checksum`
-for a checksum-only verification against an independently trusted SHA-256.
-Both methods verify the declared artifact length and read at most that length
-plus one byte. The caller supplies the expected release identity and trusted
-key or checksum.
-
-Existing callers can keep using `verify_artifact(reader, checksum, public_key)`.
-It checks every supplied value. Passing `None` for both checks only the length
-and computes the digest, which does not authenticate the download.
+`verify_artifact(reader, checksum, public_key)` checks every supplied value.
+With both options set to `None`, it only checks length and computes a digest.
+That alone cannot authenticate the download.
 
 The verifier accepts item version elements and historical enclosure version
 attributes, requires matching values when both are present, and defaults the
 marketing version to the build if omitted. Build advancement compares one to
 three nonnegative decimal components within the signed 64-bit range.
 
-The library requires Rust 1.99.1 or later. See the
-[complete synthetic example](../../fixtures/consumers/rust/src/main.rs) for
-appcast parsing, build advancement and signed artifact verification.
-
-## Verification
-
-From the repository root, select Rust through the pinned
-[`rust-toolchain.toml`](../../rust-toolchain.toml) and run the locked tests.
-
-```sh
-export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
-rustup install --no-self-update
-cargo test --locked
-```
-
-Run the independent Cargo consumer from the repository root. Its manifest and
-lockfile resolve the verifier independently of the main workspace.
-
-```sh
-cargo run --locked --manifest-path fixtures/consumers/rust/Cargo.toml
-```
-
-The [repository workflow](../../.github/workflows/check.yml) runs both checks
-with the pinned Rust toolchain on Linux. It can also be dispatched manually.
-
-From a local clone containing the reviewed commit, run the following commands
-at the repository root. Replace `FULL_COMMIT_SHA` with the published revision.
-The temporary project uses the example and library from the same commit.
+To test that dependency independently, run this from a clone containing the
+reviewed commit. Use the same published SHA for the example and library.
 
 ```sh
 revision=FULL_COMMIT_SHA
