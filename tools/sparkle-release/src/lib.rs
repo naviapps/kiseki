@@ -6,14 +6,17 @@ use roxmltree::{Document, Node};
 use sha2::{Digest, Sha256};
 use std::{
     borrow::Cow,
-    cmp::Ordering,
     fmt::{self, Write as _},
     io::{self, Read},
 };
 
 pub const MAXIMUM_APPCAST_BYTES: usize = 1024 * 1024;
-const MAXIMUM_BUILD_DIGITS: usize = 4300;
+
 const SPARKLE: &str = "http://www.andymatuschak.org/xml-namespaces/sparkle";
+const INVALID_BUILD: &str = "Appcast must contain one numeric Sparkle build number";
+const INVALID_VERSION: &str = "Appcast contains invalid or conflicting marketing version metadata";
+const INVALID_URL: &str = "Appcast enclosure must match the expected artifact URL";
+const INVALID_SIGNATURE: &str = "Appcast must include valid Sparkle signature metadata";
 
 #[derive(Debug)]
 pub struct Enclosure {
@@ -25,44 +28,34 @@ pub struct Enclosure {
 impl Enclosure {
     /// Read one release from an appcast and bind it to the expected version and URL.
     pub fn parse(bytes: &[u8], version: &str, artifact_url: &str) -> Result<Self, String> {
-        const MALFORMED: &str = "Malformed appcast XML";
-        if bytes.len() > MAXIMUM_APPCAST_BYTES {
-            return Err("Appcast exceeds the size limit".into());
+        if version.is_empty() {
+            return Err("Expected a nonempty marketing version".into());
         }
-        let xml = decode_xml(bytes, false).ok_or(MALFORMED)?;
-        let xml = xml.strip_prefix('\u{feff}').unwrap_or(&xml);
-        if xml.contains("<!DOCTYPE") {
-            return Err("Appcast must not contain a document type declaration".into());
+        if artifact_url.is_empty() {
+            return Err(INVALID_URL.into());
         }
-        let document = Document::parse(xml).map_err(|_| MALFORMED)?;
-        let rss = document.root_element();
-        let channel = only_child(rss, |node| plain_tag(node, "channel"))
-            .filter(|_| plain_tag(&rss, "rss"))
-            .ok_or("Appcast must contain one RSS channel")?;
-        let item = only_child(channel, |node| plain_tag(node, "item"))
-            .ok_or("Appcast must contain one release item")?;
-        if version.is_empty()
-            || release_text(item, "shortVersionString").as_deref() != Some(version)
-        {
+        let xml = decode_appcast(bytes)?;
+        let document = Document::parse(&xml).map_err(|_| "Malformed appcast XML")?;
+        let channel = appcast_channel(&document)?;
+        const INVALID_ITEM: &str = "Appcast must contain one release item";
+        let item = unique_child(channel, |node| plain_tag(node, "item"), INVALID_ITEM)?
+            .ok_or(INVALID_ITEM)?;
+        let enclosure = item_enclosure(item)?;
+        let display = release_value(item, enclosure, "shortVersionString", INVALID_VERSION)?;
+        let (build, _) = release_build(item, enclosure)?;
+        if display.as_deref().unwrap_or(&build) != version {
             return Err(format!("Appcast marketing version must match {version}"));
         }
-        let build = release_text(item, "version")
-            .filter(|text| text.len() <= MAXIMUM_BUILD_DIGITS && positive_decimal(text))
-            .ok_or("Appcast must contain one numeric Sparkle build number")?;
-        let enclosure = only_child(item, |node| plain_tag(node, "enclosure"))
-            .filter(|node| !artifact_url.is_empty() && node.attribute("url") == Some(artifact_url))
-            .ok_or("Appcast enclosure must match the expected artifact URL")?;
-        let length = enclosure
-            .attribute("length")
-            .filter(|text| positive_decimal(text))
+        let enclosure = enclosure
+            .filter(|node| plain_attribute(*node, "url") == Some(artifact_url))
+            .ok_or(INVALID_URL)?;
+        let length = plain_attribute(enclosure, "length")
+            .filter(|text| decimal(text) && !text.starts_with('0'))
             .and_then(|text| text.parse().ok())
             .ok_or("Appcast must declare a positive artifact length")?;
-        let signature = enclosure
-            .attribute((SPARKLE, "edSignature"))
-            .filter(|text| !text.is_empty() && text.trim() == *text)
-            .ok_or(
-                "Appcast must include Sparkle signature metadata without surrounding whitespace",
-            )?
+        let signature = sparkle_attribute(enclosure, "edSignature", INVALID_SIGNATURE)?
+            .filter(|text| STANDARD.decode(text).is_ok_and(|bytes| bytes.len() == 64))
+            .ok_or(INVALID_SIGNATURE)?
             .to_owned();
         Ok(Self {
             build,
@@ -81,35 +74,6 @@ impl Enclosure {
 
     pub fn signature(&self) -> &str {
         &self.signature
-    }
-
-    /// Return the artifact's SHA-256 after checking the length and any supplied
-    /// SHA-256 digest or trusted Ed25519 public key.
-    ///
-    /// Reads to EOF. Use `Read::take` to impose an input limit.
-    pub fn verify_artifact(
-        &self,
-        artifact: impl Read,
-        expected_sha256: Option<&str>,
-        trusted_public_key: Option<&str>,
-    ) -> Result<[u8; 32], ArtifactError> {
-        let mut verifier = trusted_public_key
-            .map(|key| signature_verifier(key, &self.signature))
-            .transpose()?
-            .flatten();
-        let digest = check_artifact(artifact, expected_sha256, self.length, |chunk| {
-            if let Some(verifier) = &mut verifier {
-                verifier.update(chunk);
-            }
-        })?;
-        if trusted_public_key.is_some()
-            && verifier
-                .and_then(|verifier| verifier.finalize_and_verify().ok())
-                .is_none()
-        {
-            return Err(ArtifactError::SignatureMismatch);
-        }
-        Ok(digest)
     }
 }
 
@@ -132,25 +96,181 @@ impl fmt::Display for BuildAdvanceError {
 
 impl std::error::Error for BuildAdvanceError {}
 
-/// Compare a candidate build against every release in a bounded published feed.
-/// Historical feeds may carry a version on the enclosure and use UTF-16 XML.
+/// Require a candidate build to exceed every release in a bounded published feed.
+/// Build numbers have one to three nonnegative decimal components in the i64 range.
 pub fn verify_build_advance(current: &str, feed: impl Read) -> Result<(), BuildAdvanceError> {
     use BuildAdvanceError::{InvalidCurrentBuild, InvalidPublishedFeed, NotNewer};
 
-    let current = significant_build(current).ok_or(InvalidCurrentBuild)?;
+    let current = numeric_build(current).ok_or(InvalidCurrentBuild)?;
     let mut bytes = Vec::new();
     feed.take(MAXIMUM_APPCAST_BYTES as u64 + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| InvalidPublishedFeed)?;
-    if bytes.len() > MAXIMUM_APPCAST_BYTES {
-        return Err(InvalidPublishedFeed);
+    let xml = decode_appcast(&bytes).map_err(|_| InvalidPublishedFeed)?;
+    let document = Document::parse(&xml).map_err(|_| InvalidPublishedFeed)?;
+    let channel = appcast_channel(&document).map_err(|_| InvalidPublishedFeed)?;
+    let mut highest: Option<(String, [i64; 3])> = None;
+    for item in channel.children().filter(|node| plain_tag(node, "item")) {
+        let enclosure = item_enclosure(item).map_err(|_| InvalidPublishedFeed)?;
+        let (build, number) = release_build(item, enclosure).map_err(|_| InvalidPublishedFeed)?;
+        if highest
+            .as_ref()
+            .is_none_or(|(_, previous)| number > *previous)
+        {
+            highest = Some((build, number));
+        }
     }
-    let published = highest_published_build(&bytes).ok_or(InvalidPublishedFeed)?;
-    if compare_builds(current, &published).is_gt() {
+    let (published, highest) = highest.ok_or(InvalidPublishedFeed)?;
+    if current > highest {
         Ok(())
     } else {
         Err(NotNewer { published })
     }
+}
+
+fn appcast_channel<'a, 'input>(
+    document: &'a Document<'input>,
+) -> Result<Node<'a, 'input>, &'static str> {
+    const INVALID_CHANNEL: &str = "Appcast must contain one RSS channel";
+    let rss = document.root_element();
+    if !plain_tag(&rss, "rss") {
+        return Err(INVALID_CHANNEL);
+    }
+    unique_child(rss, |node| plain_tag(node, "channel"), INVALID_CHANNEL)?.ok_or(INVALID_CHANNEL)
+}
+
+fn item_enclosure<'a, 'input>(
+    item: Node<'a, 'input>,
+) -> Result<Option<Node<'a, 'input>>, &'static str> {
+    if item.children().any(|node| {
+        node.has_tag_name("enclosure")
+            && !plain_tag(&node, "enclosure")
+            && node.document().input_text()[node.range()]
+                .strip_prefix("<enclosure")
+                .is_some_and(|tail| tail.starts_with([' ', '\t', '\r', '\n', '/', '>']))
+    }) {
+        return Err(INVALID_URL);
+    }
+    unique_child(item, |node| plain_tag(node, "enclosure"), INVALID_URL)
+}
+
+fn release_build(
+    item: Node<'_, '_>,
+    enclosure: Option<Node<'_, '_>>,
+) -> Result<(String, [i64; 3]), &'static str> {
+    let value = release_value(item, enclosure, "version", INVALID_BUILD)?.ok_or(INVALID_BUILD)?;
+    let number = numeric_build(&value).ok_or(INVALID_BUILD)?;
+    Ok((value, number))
+}
+
+fn release_value(
+    item: Node<'_, '_>,
+    enclosure: Option<Node<'_, '_>>,
+    name: &str,
+    error: &'static str,
+) -> Result<Option<String>, &'static str> {
+    // Sparkle can also recognize the literal "sparkle:" prefix. Reject that
+    // spelling when a different namespace binds it, even if valid metadata exists.
+    if item.children().any(|node| {
+        node.has_tag_name(name)
+            && !node.has_tag_name((SPARKLE, name))
+            && node.document().input_text()[node.range()].starts_with("<sparkle:")
+    }) {
+        return Err(error);
+    }
+    let element = unique_child(item, |node| node.has_tag_name((SPARKLE, name)), error)?;
+    let text = if let Some(element) = element {
+        if element.children().any(|child| child.is_element()) {
+            return Err(error);
+        }
+        // Concatenate text split by comments, processing instructions, and CDATA.
+        Some(
+            element
+                .children()
+                .filter(Node::is_text)
+                .filter_map(|node| node.text())
+                .collect::<String>(),
+        )
+    } else {
+        None
+    };
+    let attribute = match enclosure {
+        Some(node) => sparkle_attribute(node, name, error)?,
+        None => None,
+    };
+    if let (Some(text), Some(attribute)) = (text.as_deref(), attribute)
+        && text != attribute
+    {
+        return Err(error);
+    }
+    let value = text.or_else(|| attribute.map(str::to_owned));
+    if value
+        .as_deref()
+        .is_some_and(|text| text.is_empty() || text.trim() != text)
+    {
+        return Err(error);
+    }
+    Ok(value)
+}
+
+fn plain_tag(node: &Node<'_, '_>, name: &str) -> bool {
+    node.has_tag_name(name) && node.tag_name().namespace().is_none_or(str::is_empty)
+}
+
+fn plain_attribute<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
+    node.attributes()
+        .find(|attribute| attribute.namespace().is_none() && attribute.name() == name)
+        .map(|attribute| attribute.value())
+}
+
+fn sparkle_attribute<'a>(
+    node: Node<'a, '_>,
+    name: &str,
+    error: &'static str,
+) -> Result<Option<&'a str>, &'static str> {
+    if node.attributes().any(|attribute| {
+        attribute.name() == name
+            && attribute.namespace() != Some(SPARKLE)
+            && node.document().input_text()[attribute.range_qname()].starts_with("sparkle:")
+    }) {
+        return Err(error);
+    }
+    Ok(node.attribute((SPARKLE, name)))
+}
+
+fn unique_child<'a, 'input>(
+    node: Node<'a, 'input>,
+    matches: impl FnMut(&Node<'a, 'input>) -> bool,
+    error: &'static str,
+) -> Result<Option<Node<'a, 'input>>, &'static str> {
+    let mut children = node.children().filter(matches);
+    let first = children.next();
+    if children.next().is_some() {
+        return Err(error);
+    }
+    Ok(first)
+}
+
+fn decimal(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn numeric_build(text: &str) -> Option<[i64; 3]> {
+    let mut number = [0; 3];
+    for (index, component) in text.split('.').enumerate() {
+        if !decimal(component) {
+            return None;
+        }
+        *number.get_mut(index)? = component.parse().ok()?;
+    }
+    Some(number)
+}
+
+fn decode_appcast(bytes: &[u8]) -> Result<Cow<'_, str>, &'static str> {
+    if bytes.len() > MAXIMUM_APPCAST_BYTES {
+        return Err("Appcast exceeds the size limit");
+    }
+    decode_xml(bytes).ok_or("Malformed appcast XML")
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -160,14 +280,14 @@ enum Encoding {
     Utf16Be,
 }
 
-fn decode_xml(bytes: &[u8], allow_utf16: bool) -> Option<Cow<'_, str>> {
+fn decode_xml(bytes: &[u8]) -> Option<Cow<'_, str>> {
     use Encoding::*;
 
     let (encoding, bytes) = match bytes {
-        [0xff, 0xfe, data @ ..] if allow_utf16 => (Utf16Le, data),
-        [0xfe, 0xff, data @ ..] if allow_utf16 => (Utf16Be, data),
-        [b'<' | b' ' | b'\t' | b'\r' | b'\n', 0, ..] if allow_utf16 => (Utf16Le, bytes),
-        [0, b'<' | b' ' | b'\t' | b'\r' | b'\n', ..] if allow_utf16 => (Utf16Be, bytes),
+        [0xff, 0xfe, data @ ..] => (Utf16Le, data),
+        [0xfe, 0xff, data @ ..] => (Utf16Be, data),
+        [b'<' | b' ' | b'\t' | b'\r' | b'\n', 0, ..] => (Utf16Le, bytes),
+        [0, b'<' | b' ' | b'\t' | b'\r' | b'\n', ..] => (Utf16Be, bytes),
         _ => (Utf8, bytes),
     };
     let xml = if encoding == Utf8 {
@@ -223,136 +343,75 @@ fn decode_xml(bytes: &[u8], allow_utf16: bool) -> Option<Cow<'_, str>> {
     Some(xml)
 }
 
-fn decimal(text: &str) -> bool {
-    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
-}
-
-fn positive_decimal(text: &str) -> bool {
-    !text.starts_with('0') && decimal(text)
-}
-
-fn significant_build(text: &str) -> Option<&str> {
-    if text.len() > MAXIMUM_BUILD_DIGITS || !decimal(text) {
-        return None;
-    }
-    let significant = text.trim_start_matches('0');
-    Some(if significant.is_empty() {
-        "0"
-    } else {
-        significant
-    })
-}
-
-fn compare_builds(left: &str, right: &str) -> Ordering {
-    left.len().cmp(&right.len()).then_with(|| left.cmp(right))
-}
-
-fn highest_published_build(bytes: &[u8]) -> Option<String> {
-    let xml = decode_xml(bytes, true)?;
-    // Parsing options leave document type declarations disabled.
-    let document = Document::parse(&xml).ok()?;
-    let items = document
-        .root_element()
-        .children()
-        .filter(|child| plain_tag(child, "channel"))
-        .flat_map(|channel| channel.children().filter(|child| plain_tag(child, "item")));
-    let mut highest: Option<String> = None;
-    for item in items {
-        let version = if let Some(element) = item
-            .children()
-            .find(|child| child.has_tag_name((SPARKLE, "version")))
-        {
-            Cow::Owned(leading_text(element))
-        } else {
-            Cow::Borrowed(
-                item.children()
-                    .find(|child| plain_tag(child, "enclosure"))?
-                    .attribute((SPARKLE, "version"))?,
-            )
-        };
-        let build = significant_build(&version)?;
-        if highest
-            .as_deref()
-            .is_none_or(|previous| compare_builds(build, previous).is_gt())
-        {
-            highest = Some(build.to_owned());
-        }
-    }
-    highest
-}
-
-fn plain_tag(node: &Node<'_, '_>, name: &str) -> bool {
-    node.has_tag_name(name) && node.tag_name().namespace().is_none_or(str::is_empty)
-}
-
-fn only_child<'a, 'input>(
-    node: Node<'a, 'input>,
-    matches: impl FnMut(&Node<'a, 'input>) -> bool,
-) -> Option<Node<'a, 'input>> {
-    let mut children = node.children().filter(matches);
-    let first = children.next()?;
-    children.next().is_none().then_some(first)
-}
-
-fn release_text(item: Node<'_, '_>, name: &str) -> Option<String> {
-    let node = only_child(item, |node| node.has_tag_name((SPARKLE, name)))?;
-    if node.children().any(|child| child.is_element()) {
-        return None;
-    }
-    Some(leading_text(node))
-}
-
-fn leading_text(node: Node<'_, '_>) -> String {
-    // Include text split by comments or CDATA before any nested element.
-    node.children()
-        .take_while(|child| !child.is_element())
-        .filter(Node::is_text)
-        .filter_map(|child| child.text())
-        .collect()
-}
-
-pub fn format_sha256(digest: &[u8; 32]) -> String {
-    let mut text = String::with_capacity(64);
-    for byte in digest {
-        write!(text, "{byte:02x}").expect("writing to a String succeeds");
-    }
-    text
-}
-
-/// Decode exactly 64 lowercase ASCII hexadecimal digits.
-pub fn parse_sha256(text: &str) -> Option<[u8; 32]> {
-    fn nibble(byte: u8) -> Option<u8> {
-        match byte {
-            b'0'..=b'9' => Some(byte - b'0'),
-            b'a'..=b'f' => Some(byte - b'a' + 10),
-            _ => None,
+impl Enclosure {
+    /// Check the length and each supplied integrity or authenticity constraint.
+    ///
+    /// Prefer [Self::verify_signed_artifact] or [Self::verify_checksum] for new callers.
+    /// With neither argument supplied, this only checks the length and computes
+    /// the digest. That result alone cannot authenticate a release.
+    pub fn verify_artifact(
+        &self,
+        artifact: impl Read,
+        expected_sha256: Option<&str>,
+        trusted_public_key: Option<&str>,
+    ) -> Result<[u8; 32], ArtifactError> {
+        match trusted_public_key {
+            Some(key) => self.verify_signed_artifact(artifact, key, expected_sha256),
+            None => check_artifact(artifact, expected_sha256, self.length(), |_| {}),
         }
     }
 
-    let text: &[u8; 64] = text.as_bytes().try_into().ok()?;
-    let mut digest = [0; 32];
-    for (byte, &[high, low]) in digest.iter_mut().zip(text.as_chunks::<2>().0) {
-        *byte = (nibble(high)? << 4) | nibble(low)?;
+    /// Verify the artifact's length, Ed25519 signature, and optional SHA-256.
+    ///
+    /// Supply a trusted base64-encoded public key and, if present, a lowercase
+    /// hexadecimal SHA-256. Returns the computed SHA-256. Reads at most the
+    /// declared artifact length plus one byte to detect an oversized artifact.
+    pub fn verify_signed_artifact(
+        &self,
+        artifact: impl Read,
+        trusted_public_key: &str,
+        expected_sha256: Option<&str>,
+    ) -> Result<[u8; 32], ArtifactError> {
+        let mut verifier = signature_verifier(trusted_public_key, self.signature())?;
+        let digest = check_artifact(artifact, expected_sha256, self.length(), |chunk| {
+            if let Some(verifier) = &mut verifier {
+                verifier.update(chunk);
+            }
+        })?;
+        verifier
+            .ok_or(ArtifactError::SignatureMismatch)?
+            .finalize_and_verify()
+            .map_err(|_| ArtifactError::SignatureMismatch)?;
+        Ok(digest)
     }
-    Some(digest)
+
+    /// Verify the artifact's length and expected lowercase hexadecimal SHA-256.
+    ///
+    /// Returns the computed SHA-256. This method performs no signature
+    /// verification. Reads at most the declared artifact length plus one byte.
+    pub fn verify_checksum(
+        &self,
+        artifact: impl Read,
+        expected_sha256: &str,
+    ) -> Result<[u8; 32], ArtifactError> {
+        self.verify_artifact(artifact, Some(expected_sha256), None)
+    }
 }
 
-/// Parse a manifest line without its line ending, preserving the filename.
-pub fn parse_sha256sum_line(line: &str) -> Option<([u8; 32], &str)> {
-    let (digest, filename) = line.split_once("  ")?;
-    if filename.is_empty() {
-        return None;
-    }
-    Some((parse_sha256(digest)?, filename))
-}
-
+/// An error while verifying a release artifact.
 #[derive(Debug)]
 pub enum ArtifactError {
+    /// The artifact could not be read.
     Read(io::Error),
+    /// The SHA-256 differs from the expected digest.
     Checksum,
+    /// The artifact length differs from the declaration.
     Length,
+    /// The supplied public key is invalid.
     PublicKey,
+    /// The signature encoding is invalid.
     SignatureEncoding,
+    /// The signature failed cryptographic verification.
     SignatureMismatch,
 }
 
@@ -388,30 +447,30 @@ fn check_artifact(
 ) -> Result<[u8; 32], ArtifactError> {
     let mut sha = Sha256::new();
     let mut buffer = [0; 64 * 1024];
-    let mut size = 0u64;
+    let mut remaining = length;
     loop {
-        let count = match artifact.read(&mut buffer) {
+        // Read one extra byte to distinguish exact length from an oversized artifact.
+        let limit = remaining.saturating_add(1).min(buffer.len() as u64) as usize;
+        let count = match artifact.read(&mut buffer[..limit]) {
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             result => result.map_err(ArtifactError::Read)?,
         };
         if count == 0 {
             break;
         }
+        remaining = remaining
+            .checked_sub(count as u64)
+            .ok_or(ArtifactError::Length)?;
         let chunk = &buffer[..count];
         sha.update(chunk);
-        size = size
-            .checked_add(count as u64)
-            .ok_or(ArtifactError::Length)?;
-        if size <= length {
-            signed_chunk(chunk);
-        }
+        signed_chunk(chunk);
+    }
+    if remaining != 0 {
+        return Err(ArtifactError::Length);
     }
     let digest = sha.finalize().into();
     if expected_sha256.is_some_and(|expected| expected != format_sha256(&digest)) {
         return Err(ArtifactError::Checksum);
-    }
-    if size != length {
-        return Err(ArtifactError::Length);
     }
     Ok(digest)
 }
@@ -440,6 +499,41 @@ fn strict_verifier(key: &VerifyingKey, signature: &Signature) -> Option<StreamVe
         return None;
     }
     key.verify_stream(signature).ok()
+}
+
+pub fn format_sha256(digest: &[u8; 32]) -> String {
+    let mut text = String::with_capacity(64);
+    for byte in digest {
+        write!(text, "{byte:02x}").expect("writing to a String succeeds");
+    }
+    text
+}
+
+/// Decode exactly 64 lowercase ASCII hexadecimal digits.
+pub fn parse_sha256(text: &str) -> Option<[u8; 32]> {
+    fn nibble(byte: u8) -> Option<u8> {
+        match byte {
+            b'0'..=b'9' => Some(byte - b'0'),
+            b'a'..=b'f' => Some(byte - b'a' + 10),
+            _ => None,
+        }
+    }
+
+    let text: &[u8; 64] = text.as_bytes().try_into().ok()?;
+    let mut digest = [0; 32];
+    for (byte, &[high, low]) in digest.iter_mut().zip(text.as_chunks::<2>().0) {
+        *byte = (nibble(high)? << 4) | nibble(low)?;
+    }
+    Some(digest)
+}
+
+/// Parse a manifest line without its line ending, preserving the filename.
+pub fn parse_sha256sum_line(line: &str) -> Option<([u8; 32], &str)> {
+    let (digest, filename) = line.split_once("  ")?;
+    if filename.is_empty() {
+        return None;
+    }
+    Some((parse_sha256(digest)?, filename))
 }
 
 #[cfg(test)]

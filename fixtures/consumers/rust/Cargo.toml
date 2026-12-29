@@ -1,0 +1,10 @@
+[package]
+name = "sparkle-release-consumer"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+sparkle-release = { path = "../../../tools/sparkle-release" }

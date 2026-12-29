@@ -30,11 +30,15 @@ fn main() {
     ));
 
     let digest = enclosure
-        .verify_artifact(&b"r"[..], Some(SHA256), Some(PUBLIC_KEY))
+        .verify_signed_artifact(&b"r"[..], PUBLIC_KEY, Some(SHA256))
         .expect("verify the signed fixture artifact");
     assert_eq!(format_sha256(&digest), SHA256);
     assert!(matches!(
-        enclosure.verify_artifact(&b"s"[..], None, Some(PUBLIC_KEY)),
+        enclosure.verify_signed_artifact(&b"s"[..], PUBLIC_KEY, None),
         Err(ArtifactError::SignatureMismatch)
     ));
+    assert_eq!(
+        enclosure.verify_checksum(&b"r"[..], SHA256).unwrap(),
+        digest
+    );
 }
