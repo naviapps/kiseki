@@ -16,6 +16,9 @@ Find versioned downloads and release notes on the
 - [Install and verify a direct download](https://kisekiapp.com/getting-started#install)
 - [Install with Homebrew](https://github.com/naviapps/homebrew-tap#install)
 
+[Kiseki terms](https://kisekiapp.com/terms) cover the app. The Sparkle release
+checker has its own [MIT license](tools/sparkle-release/LICENSE).
+
 ## Guides
 
 - [Getting started](https://kisekiapp.com/getting-started) covers installation, your first gesture, and troubleshooting.
@@ -44,7 +47,7 @@ Each repository documents how to use its SDK or tool in a separate project.
   [System Permissions](https://github.com/naviapps/system-permissions) ·
   [Software Licensing](https://github.com/naviapps/software-licensing) ·
   [Polar adapter](https://github.com/naviapps/software-licensing-polar)
-- Build, distribute, and verify Rust SDKs, or run jobs in isolated virtual machines.
+- Inspect native artifacts and capture owned Windows fixtures, or run jobs in isolated virtual machines.
   [Rust SDK Tooling](https://github.com/naviapps/rust-sdk-tooling) ·
   [VM Job Runner](https://github.com/naviapps/vm-job-runner)
 - Verify Sparkle appcasts and release artifacts in Rust.
