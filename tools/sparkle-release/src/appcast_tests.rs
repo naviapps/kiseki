@@ -20,10 +20,6 @@ fn release(build: &str, version: &str, url: &str) -> String {
     )
 }
 
-fn check_build(current: &str, bytes: &[u8]) -> Result<(), BuildAdvanceError> {
-    verify_build_advance(current, bytes)
-}
-
 #[test]
 fn build_advance_considers_all_direct_items_in_one_rss_channel() {
     let xml = feed(
@@ -34,12 +30,12 @@ fn build_advance_considers_all_direct_items_in_one_rss_channel() {
             <item><s:version>100.3</s:version><link>https://example.invalid</link></item>"#,
     );
     assert_eq!(
-        check_build("100.2", xml.as_bytes()),
+        verify_build_advance("100.2", xml.as_bytes()),
         Err(NotNewer {
             published: "100.3".into()
         })
     );
-    assert!(check_build("100.4", xml.as_bytes()).is_ok());
+    assert!(verify_build_advance("100.4", xml.as_bytes()).is_ok());
 
     for invalid in [
         xml.replace("<rss ", "<other ")
@@ -50,7 +46,7 @@ fn build_advance_considers_all_direct_items_in_one_rss_channel() {
         feed(""),
     ] {
         assert_eq!(
-            check_build("101", invalid.as_bytes()),
+            verify_build_advance("101", invalid.as_bytes()),
             Err(InvalidPublishedFeed)
         );
     }
@@ -64,7 +60,7 @@ fn critical_version_metadata_is_unambiguous() {
             <enclosure s:version="1234"/></item>"#,
     );
     assert_eq!(
-        check_build("1234", xml.as_bytes()),
+        verify_build_advance("1234", xml.as_bytes()),
         Err(NotNewer {
             published: "1234".into()
         })
@@ -80,7 +76,7 @@ fn critical_version_metadata_is_unambiguous() {
     ] {
         let xml = feed(items);
         assert_eq!(
-            check_build("100", xml.as_bytes()),
+            verify_build_advance("100", xml.as_bytes()),
             Err(InvalidPublishedFeed),
             "{xml}"
         );
@@ -105,7 +101,7 @@ fn rejects_invalid_builds_even_after_a_valid_item() {
         &version("1.9223372036854775808"),
     ] {
         assert_eq!(
-            check_build("100", input.as_bytes()),
+            verify_build_advance("100", input.as_bytes()),
             Err(InvalidPublishedFeed),
             "{input}"
         );
@@ -120,7 +116,7 @@ fn rejects_invalid_builds_even_after_a_valid_item() {
         "9223372036854775808",
     ] {
         assert_eq!(
-            check_build(invalid, version("1").as_bytes()),
+            verify_build_advance(invalid, version("1").as_bytes()),
             Err(InvalidCurrentBuild)
         );
     }
@@ -137,7 +133,7 @@ fn compares_numeric_components_with_implicit_trailing_zeros() {
         ("9223372036854775807", "9223372036854775807"),
     ] {
         assert_eq!(
-            check_build(current, version(published).as_bytes()),
+            verify_build_advance(current, version(published).as_bytes()),
             Err(NotNewer {
                 published: published.into()
             })
@@ -151,7 +147,7 @@ fn compares_numeric_components_with_implicit_trailing_zeros() {
         ("9223372036854775807", "9223372036854775806"),
         ("10", "&#x30;0&#57;"),
     ] {
-        assert!(check_build(current, version(published).as_bytes()).is_ok());
+        assert!(verify_build_advance(current, version(published).as_bytes()).is_ok());
     }
 }
 
@@ -162,12 +158,12 @@ fn requires_a_single_item_matching_the_expected_version_and_url() {
     let xml = feed(&format!(
         "{older}<item><s:version>43</s:version><link>https://example.invalid</link></item>{newest}"
     ));
-    let enclosure = Enclosure::parse(feed(&newest).as_bytes(), "1.2.3", URL).unwrap();
+    let single = feed(&newest);
+    let enclosure = Enclosure::parse(single.as_bytes(), "1.2.3", URL).unwrap();
     assert_eq!(enclosure.build(), "42.1");
     assert_eq!(enclosure.length(), 1);
     assert_eq!(enclosure.signature(), SIGNATURE);
     assert!(Enclosure::parse(xml.as_bytes(), "1.2.3", URL).is_err());
-    let single = feed(&newest);
     assert!(Enclosure::parse(single.as_bytes(), "1.2.4", URL).is_err());
     assert!(
         Enclosure::parse(
@@ -263,7 +259,7 @@ fn rejects_misbound_sparkle_prefix_in_critical_fields() {
         &wrong_enclosure,
     ] {
         assert_eq!(
-            check_build("43", changed.as_bytes()),
+            verify_build_advance("43", changed.as_bytes()),
             Err(InvalidPublishedFeed)
         );
         assert!(Enclosure::parse(changed.as_bytes(), "1.2.3", URL).is_err());
@@ -297,6 +293,10 @@ fn rejects_misbound_sparkle_prefix_in_critical_fields() {
 #[test]
 fn supports_standard_xml_encodings_without_processing_dtds() {
     let input = feed(&release("3", "1.2.3", URL));
+    let assert_supported = |bytes: &[u8]| {
+        verify_build_advance("4", bytes).unwrap();
+        Enclosure::parse(bytes, "1.2.3", URL).unwrap();
+    };
     for (encoding, marker, encode) in [
         (
             "UTF-16",
@@ -314,20 +314,17 @@ fn supports_standard_xml_encodings_without_processing_dtds() {
             .into_iter()
             .chain(xml.encode_utf16().flat_map(encode))
             .collect();
-        assert!(check_build("4", &bytes).is_ok());
-        assert!(Enclosure::parse(&bytes, "1.2.3", URL).is_ok());
+        assert_supported(&bytes);
         assert_eq!(
-            check_build("4", &bytes[..bytes.len() - 1]),
+            verify_build_advance("4", &bytes[..bytes.len() - 1]),
             Err(InvalidPublishedFeed)
         );
     }
     let bom = format!("\u{feff}{input}");
-    assert!(check_build("4", bom.as_bytes()).is_ok());
-    assert!(Enclosure::parse(bom.as_bytes(), "1.2.3", URL).is_ok());
+    assert_supported(bom.as_bytes());
     for alias in ["US-ASCII", "ASCII", "US_ASCII", "UTF_8"] {
         let xml = format!(r#"<?xml version="1.0" encoding="{alias}"?>{input}"#);
-        assert!(check_build("4", xml.as_bytes()).is_ok());
-        assert!(Enclosure::parse(xml.as_bytes(), "1.2.3", URL).is_ok());
+        assert_supported(xml.as_bytes());
     }
     for xml in [
         format!(r#"<?xml version="1.0" encoding="unknown"?>{input}"#),
@@ -339,7 +336,7 @@ fn supports_standard_xml_encodings_without_processing_dtds() {
         format!(r#"<!DOCTYPE rss SYSTEM "https://example.invalid/appcast.dtd">{input}"#),
     ] {
         assert_eq!(
-            check_build("4", xml.as_bytes()),
+            verify_build_advance("4", xml.as_bytes()),
             Err(InvalidPublishedFeed),
             "{xml}"
         );

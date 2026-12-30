@@ -38,8 +38,7 @@ impl Enclosure {
         let document = Document::parse(&xml).map_err(|_| "Malformed appcast XML")?;
         let channel = appcast_channel(&document)?;
         const INVALID_ITEM: &str = "Appcast must contain one release item";
-        let item = unique_child(channel, |node| plain_tag(node, "item"), INVALID_ITEM)?
-            .ok_or(INVALID_ITEM)?;
+        let item = unique_plain_child(channel, "item", INVALID_ITEM)?.ok_or(INVALID_ITEM)?;
         let enclosure = item_enclosure(item)?;
         let display = release_value(item, enclosure, "shortVersionString", INVALID_VERSION)?;
         let (build, _) = release_build(item, enclosure)?;
@@ -136,7 +135,7 @@ fn appcast_channel<'a, 'input>(
     if !plain_tag(&rss, "rss") {
         return Err(INVALID_CHANNEL);
     }
-    unique_child(rss, |node| plain_tag(node, "channel"), INVALID_CHANNEL)?.ok_or(INVALID_CHANNEL)
+    unique_plain_child(rss, "channel", INVALID_CHANNEL)?.ok_or(INVALID_CHANNEL)
 }
 
 fn item_enclosure<'a, 'input>(
@@ -151,7 +150,7 @@ fn item_enclosure<'a, 'input>(
     }) {
         return Err(INVALID_URL);
     }
-    unique_child(item, |node| plain_tag(node, "enclosure"), INVALID_URL)
+    unique_plain_child(item, "enclosure", INVALID_URL)
 }
 
 fn release_build(
@@ -171,14 +170,16 @@ fn release_value(
 ) -> Result<Option<String>, &'static str> {
     // Sparkle can also recognize the literal "sparkle:" prefix. Reject that
     // spelling when a different namespace binds it, even if valid metadata exists.
-    if item.children().any(|node| {
-        node.has_tag_name(name)
-            && !node.has_tag_name((SPARKLE, name))
-            && node.document().input_text()[node.range()].starts_with("<sparkle:")
-    }) {
-        return Err(error);
+    let mut element = None;
+    for child in item.children().filter(|node| node.has_tag_name(name)) {
+        if child.tag_name().namespace() == Some(SPARKLE) {
+            if element.replace(child).is_some() {
+                return Err(error);
+            }
+        } else if child.document().input_text()[child.range()].starts_with("<sparkle:") {
+            return Err(error);
+        }
     }
-    let element = unique_child(item, |node| node.has_tag_name((SPARKLE, name)), error)?;
     let attribute = match enclosure {
         Some(node) => sparkle_attribute(node, name, error)?,
         None => None,
@@ -224,22 +225,26 @@ fn sparkle_attribute<'a>(
     name: &str,
     error: &'static str,
 ) -> Result<Option<&'a str>, &'static str> {
-    if node.attributes().any(|attribute| {
-        attribute.name() == name
-            && attribute.namespace() != Some(SPARKLE)
-            && node.document().input_text()[attribute.range_qname()].starts_with("sparkle:")
-    }) {
-        return Err(error);
+    let mut value = None;
+    for attribute in node
+        .attributes()
+        .filter(|attribute| attribute.name() == name)
+    {
+        if attribute.namespace() == Some(SPARKLE) {
+            value = Some(attribute.value());
+        } else if node.document().input_text()[attribute.range_qname()].starts_with("sparkle:") {
+            return Err(error);
+        }
     }
-    Ok(node.attribute((SPARKLE, name)))
+    Ok(value)
 }
 
-fn unique_child<'a, 'input>(
+fn unique_plain_child<'a, 'input>(
     node: Node<'a, 'input>,
-    matches: impl FnMut(&Node<'a, 'input>) -> bool,
+    name: &str,
     error: &'static str,
 ) -> Result<Option<Node<'a, 'input>>, &'static str> {
-    let mut children = node.children().filter(matches);
+    let mut children = node.children().filter(|node| plain_tag(node, name));
     let first = children.next();
     if children.next().is_some() {
         return Err(error);
