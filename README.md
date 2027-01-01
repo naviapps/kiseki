@@ -16,8 +16,7 @@ Find versioned downloads and release notes on the
 - [Install and verify a direct download](https://kisekiapp.com/getting-started#install)
 - [Install with Homebrew](https://github.com/naviapps/homebrew-tap#install)
 
-[Kiseki terms](https://kisekiapp.com/terms) cover the app. The Sparkle release
-checker has its own [MIT license](tools/sparkle-release/LICENSE).
+[Kiseki terms](https://kisekiapp.com/terms) cover the app.
 
 ## Guides
 
@@ -49,5 +48,5 @@ Each repository documents how to use its SDK or tool in a separate project.
   [Polar adapter](https://github.com/naviapps/software-licensing-polar)
 - Capture Windows screen regions and windows you control in a reusable buffer.
   [gdi-capture](https://crates.io/crates/gdi-capture)
-- Verify Sparkle appcasts and release artifacts in Rust.
-  [Sparkle release checks](tools/sparkle-release/README.md)
+- Verify Sparkle appcasts and updates before and after a release.
+  [appcast](https://crates.io/crates/appcast)
