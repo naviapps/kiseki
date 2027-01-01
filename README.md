@@ -47,8 +47,7 @@ Each repository documents how to use its SDK or tool in a separate project.
   [System Permissions](https://github.com/naviapps/system-permissions) ·
   [Software Licensing](https://github.com/naviapps/software-licensing) ·
   [Polar adapter](https://github.com/naviapps/software-licensing-polar)
-- Inspect native artifacts and capture owned Windows fixtures, or run jobs in isolated virtual machines.
-  [Rust SDK Tooling](https://github.com/naviapps/rust-sdk-tooling) ·
-  [Kiseki VM Runner](https://github.com/naviapps/kiseki-vm-runner)
+- Capture Windows screen regions and windows you control in a reusable buffer.
+  [gdi-capture](https://crates.io/crates/gdi-capture)
 - Verify Sparkle appcasts and release artifacts in Rust.
   [Sparkle release checks](tools/sparkle-release/README.md)

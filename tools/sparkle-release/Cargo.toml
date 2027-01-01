@@ -4,7 +4,9 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 publish = false
-rust-version = "1.99.1"
+repository = "https://github.com/naviapps/kiseki"
+rust-version = "1.89"
+description = "Verifies Sparkle appcasts, release builds and artifacts"
 
 [dependencies]
 base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }

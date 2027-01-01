@@ -1,56 +1,59 @@
-# Sparkle release checks
+# sparkle-release
 
-This MIT-licensed Rust library verifies versioned Sparkle appcasts and their
-artifacts. Kiseki release preparation and the Homebrew tap share it.
+Verifies [Sparkle](https://sparkle-project.org) appcasts, release builds and artifacts in Rust. Kiseki's
+release preparation and the [Homebrew tap](https://github.com/naviapps/homebrew-tap) share it.
 
-## Try the verifier
+## Usage
 
-Run the [synthetic example](../../fixtures/consumers/rust/src/main.rs) from the repository
-root with the [pinned Rust toolchain](../../rust-toolchain.toml).
-
-```sh
-export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
-rustup toolchain install --no-self-update
-cargo run --locked --manifest-path fixtures/consumers/rust/Cargo.toml
-cargo test --locked
-```
-
-## Use in another project
-
-Use Rust 1.99.1 or later. Pin a reviewed commit in your Cargo manifest and keep
-`Cargo.lock` in version control.
+The crate is not on crates.io. Pin a full commit and keep `Cargo.lock` in version control:
 
 ```toml
 [dependencies]
 sparkle-release = { git = "https://github.com/naviapps/kiseki.git", rev = "FULL_COMMIT_SHA" }
 ```
 
-1. Check the candidate build against the published appcast with `verify_build_advance`.
-2. Pass the expected version and artifact URL to `Enclosure::parse`, then compare
-   `Enclosure::build` with the expected build.
-3. Use `verify_signed_artifact` with a trusted Sparkle public key and optional
-   checksum, or `verify_checksum` with an independently trusted SHA-256.
-   Both enforce the declared length and read at most one extra byte.
+```rust,no_run
+use sparkle_release::{Enclosure, verify_build_advance};
+use std::fs::{self, File};
 
-`verify_artifact(reader, checksum, public_key)` checks every supplied value.
-With both options set to `None`, it only checks length and computes a digest.
-That alone cannot authenticate the download.
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
+// Before a release: the new build must exceed every published one.
+verify_build_advance("43", File::open("published-appcast.xml")?)?;
 
-The verifier accepts item version elements and historical enclosure version
-attributes, requires matching values when both are present, and defaults the
-marketing version to the build if omitted. Build advancement compares one to
-three nonnegative decimal components within the signed 64-bit range.
-
-To test that dependency independently, run this from a clone containing the
-reviewed commit. Use the same published SHA for the example and library.
-
-```sh
-revision=FULL_COMMIT_SHA
-work=$(mktemp -d)
-client="$work/sparkle-release-client"
-cargo +1.99.1 new --bin "$client"
-git show "$revision:fixtures/consumers/rust/src/main.rs" > "$client/src/main.rs"
-cd "$client"
-cargo +1.99.1 add sparkle-release --git https://github.com/naviapps/kiseki.git --rev "$revision"
-cargo +1.99.1 run --locked
+// After a release: the artifact must match its appcast and your public key.
+let appcast = fs::read("appcast.xml")?;
+let release = Enclosure::parse(&appcast, "1.2.3", "https://example.com/App.dmg")?;
+assert_eq!(release.build(), "43");
+release.verify_signed_artifact(File::open("App.dmg")?, "BASE64_PUBLIC_KEY", None)?;
+# Ok(())
+# }
 ```
+
+[`examples/verify.rs`](https://github.com/naviapps/kiseki/blob/main/tools/sparkle-release/examples/verify.rs)
+runs all checks on a small signed release.
+
+| To authenticate an artifact with | Use                                                 |
+| -------------------------------- | --------------------------------------------------- |
+| A trusted Sparkle public key     | `verify_signed_artifact`, optionally with a SHA-256 |
+| A trusted SHA-256                | `verify_checksum`                                   |
+
+Both also enforce the length in the appcast and read at most one byte more. Take the key or checksum from
+a source you trust, not from the appcast. `verify_artifact` without a key or checksum only checks the
+length, which authenticates nothing.
+
+## Appcasts
+
+An appcast can declare a version in the item, in the enclosure or in both. If both exist, they must match.
+Without a marketing version, the build number is used. A build number has one to three decimal components
+that each fit in 63 bits.
+
+`Enclosure::parse` expects exactly one release in the appcast. `verify_build_advance` accepts any number.
+
+## Development
+
+Run `mise run check` in the repository root with [mise](https://mise.jdx.dev/) and rustup.
+
+## License
+
+[MIT](https://github.com/naviapps/kiseki/blob/main/tools/sparkle-release/LICENSE). Kiseki itself has
+[its own terms](https://kisekiapp.com/terms).

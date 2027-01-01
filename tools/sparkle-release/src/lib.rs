@@ -1,4 +1,6 @@
-//! Validate Sparkle appcasts, release builds and artifacts.
+#![doc = include_str!("../README.md")]
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, StreamVerifier, VerifyingKey};
@@ -10,6 +12,7 @@ use std::{
     io::{self, Read},
 };
 
+/// The largest appcast that is read, in bytes.
 pub const MAXIMUM_APPCAST_BYTES: usize = 1024 * 1024;
 
 const SPARKLE: &str = "http://www.andymatuschak.org/xml-namespaces/sparkle";
@@ -18,6 +21,7 @@ const INVALID_VERSION: &str = "Appcast contains invalid or conflicting marketing
 const INVALID_URL: &str = "Appcast enclosure must match the expected artifact URL";
 const INVALID_SIGNATURE: &str = "Appcast must include valid Sparkle signature metadata";
 
+/// The release in an appcast, with the metadata that authenticates its artifact.
 #[derive(Debug)]
 pub struct Enclosure {
     build: String,
@@ -63,24 +67,34 @@ impl Enclosure {
         })
     }
 
+    /// The Sparkle build number.
     pub fn build(&self) -> &str {
         &self.build
     }
 
+    /// The declared artifact length in bytes.
     pub fn length(&self) -> u64 {
         self.length
     }
 
+    /// The base64-encoded Ed25519 signature.
     pub fn signature(&self) -> &str {
         &self.signature
     }
 }
 
+/// Why a build cannot follow the published releases.
 #[derive(Debug, PartialEq, Eq)]
 pub enum BuildAdvanceError {
+    /// The candidate is not a build number.
     InvalidCurrentBuild,
+    /// The published feed cannot be read or has an invalid build.
     InvalidPublishedFeed,
-    NotNewer { published: String },
+    /// The candidate does not exceed the highest published build.
+    NotNewer {
+        /// The highest published build.
+        published: String,
+    },
 }
 
 impl fmt::Display for BuildAdvanceError {
@@ -502,6 +516,7 @@ fn strict_verifier(key: &VerifyingKey, signature: &Signature) -> Option<StreamVe
     key.verify_stream(signature).ok()
 }
 
+/// Encode a digest as 64 lowercase hexadecimal digits.
 pub fn format_sha256(digest: &[u8; 32]) -> String {
     let mut text = String::with_capacity(64);
     for byte in digest {
@@ -538,7 +553,4 @@ pub fn parse_sha256sum_line(line: &str) -> Option<([u8; 32], &str)> {
 }
 
 #[cfg(test)]
-mod appcast_tests;
-
-#[cfg(test)]
-mod artifact_tests;
+mod tests;

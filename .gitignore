@@ -1,3 +1,2 @@
-/target/
-/tools/sparkle-release/target/
-/fixtures/consumers/rust/target/
+target/
+.DS_Store

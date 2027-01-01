@@ -1,4 +1,4 @@
-use super::*;
+use crate::*;
 use ed25519_dalek::{Signer, SigningKey};
 use std::io::Cursor;
 
