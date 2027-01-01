@@ -27,26 +27,21 @@ Find versioned downloads and release notes on the
 ## Support
 
 Use [GitHub Issues](https://github.com/naviapps/kiseki/issues) for public bug reports,
-feature requests, and support questions. The bug report form prompts for the
-diagnostic details. Email [Kiseki support](mailto:support@kisekiapp.com) for billing,
+feature requests, and support questions. Email [Kiseki support](mailto:support@kisekiapp.com) for billing,
 activation, refunds, or private account details. Follow the
 [security policy](SECURITY.md) to report vulnerabilities privately. Keep license
 keys, tokens, payment details, and personal data out of public reports.
 
 ## SDKs and developer tools
 
-Each repository documents how to use its SDK or tool in a separate project.
+Kiseki is built, tested and released with these open-source projects:
 
-- Run desktop actions, manage application lifecycle, and query or control
-  windows on macOS and Windows. [Desktop Automation](https://github.com/naviapps/desktop-automation)
-- Recognize and render pointer gestures. [Pointer Gestures](https://github.com/naviapps/pointer-gestures)
-- Save and recover configuration bytes.
-  [Configuration Storage](https://github.com/naviapps/configuration-storage)
-- Integrate system permission checks or a licensing provider.
-  [System Permissions](https://github.com/naviapps/system-permissions) ·
-  [Software Licensing](https://github.com/naviapps/software-licensing) ·
-  [Polar adapter](https://github.com/naviapps/software-licensing-polar)
-- Capture Windows screen regions and windows you control in a reusable buffer.
-  [gdi-capture](https://crates.io/crates/gdi-capture)
-- Verify Sparkle appcasts and updates before and after a release.
-  [appcast](https://crates.io/crates/appcast)
+- [Pointer Gestures](https://github.com/naviapps/pointer-gestures): recognize and draw mouse and trackpad gestures
+- [Desktop Automation](https://github.com/naviapps/desktop-automation): run actions and control applications and windows
+- [System Permissions](https://github.com/naviapps/system-permissions): check and request privacy permissions
+- [Configuration Storage](https://github.com/naviapps/configuration-storage): save and recover settings
+- [Software Licensing](https://github.com/naviapps/software-licensing) and its [Polar provider](https://github.com/naviapps/software-licensing-polar): activate license keys
+- [appcast](https://github.com/naviapps/appcast): check Sparkle updates before and after a release
+- [dyld-check](https://github.com/naviapps/dyld-check): find out why a macOS app would not launch on another Mac
+- [GDI Capture](https://github.com/naviapps/gdi-capture): check pixels in Windows UI tests
+- [Cargo License Notices](https://github.com/naviapps/cargo-license-notices): collect license notices of Rust dependencies
