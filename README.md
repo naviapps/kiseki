@@ -40,7 +40,7 @@ Kiseki is built, tested and released with these open-source projects:
 - [Desktop Automation](https://github.com/naviapps/desktop-automation): run actions and control applications and windows
 - [System Permissions](https://github.com/naviapps/system-permissions): check and request privacy permissions
 - [Configuration Storage](https://github.com/naviapps/configuration-storage): save and recover settings
-- [Software Licensing](https://github.com/naviapps/software-licensing) and its [Polar provider](https://github.com/naviapps/software-licensing-polar): activate license keys
+- [License Activation](https://github.com/naviapps/license-activation) and its [Polar provider](https://github.com/naviapps/license-activation-polar): activate license keys
 - [appcast](https://github.com/naviapps/appcast): check Sparkle updates before and after a release
 - [dyld-check](https://github.com/naviapps/dyld-check): find out why a macOS app would not launch on another Mac
 - [GDI Capture](https://github.com/naviapps/gdi-capture): check pixels in Windows UI tests
